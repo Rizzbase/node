@@ -1,7 +1,7 @@
 {
   "name": "rizzbase",
   "version": "1.3.0",
-  "description": "Local-first encrypted Projects, Lobbies and Yaps for Node.js",
+  "description": "Node SDK for Rizzbase, the local encrypted document database. The database that never phones home.",
   "type": "commonjs",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,18 +12,32 @@
       "require": "./dist/index.js"
     }
   },
-  "files": ["dist", "README.md", "LICENSE"],
-  "engines": { "node": ">=20" },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "license": "MIT",
-  "publishConfig": { "access": "public" },
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pazti/Rizz-Base.git",
-    "directory": "sdk"
+    "url": "git+https://github.com/Rizzbase/node.git"
   },
-  "homepage": "https://github.com/pazti/Rizz-Base/blob/main/docs/node-sdk.md",
-  "bugs": { "url": "https://github.com/pazti/Rizz-Base/issues" },
-  "keywords": ["database", "local-first", "encrypted", "rizzbase"],
+  "homepage": "https://rizzbase.tech",
+  "bugs": {
+    "url": "https://github.com/Rizzbase/node/issues"
+  },
+  "keywords": [
+    "database",
+    "local-first",
+    "encrypted",
+    "rizzbase"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test test/*.test.cjs",

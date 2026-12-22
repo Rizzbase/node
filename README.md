@@ -1,6 +1,8 @@
 # Rizzbase SDK
 
-Local-first encrypted Projects, Collections and Documents for Node.js 20+.
+Node SDK for Rizzbase, the local encrypted document database. The database that never phones home.
+
+Local encrypted Projects, Collections and Documents for Node.js 20+.
 Lobby and Yap remain supported aliases.
 
 ```sh
@@ -78,7 +80,7 @@ use a usable index automatically with scan fallback.
 
 For the full API reference, query semantics, decrypted-backup safety, security
 guidance and V1 limits, see the
-[SDK guide](https://github.com/pazti/Rizz-Base/blob/main/docs/node-sdk.md). JSON
+[SDK guide](https://github.com/Rizzbase/Rizzbase/blob/main/docs/node-sdk.md). JSON
 backups contain plaintext Project data: store them securely and never commit
 them. Get private passphrases from your own secure input flow; never commit or
 log them. This is a local file library, not a cloud or realtime database.  ---  [Website](https://www.rizzbase.tech) · [SDKs](https://www.rizzbase.tech/sdks/) · [Tools](https://www.rizzbase.tech/tools/) · [Electron store guide](https://www.rizzbase.tech/electron-store/)
