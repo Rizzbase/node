@@ -1,4 +1,5 @@
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
+const { existsSync } = require("node:fs");
 const { chmod, mkdtemp, readFile, rm, stat, writeFile } = require("node:fs/promises");
 const { hostname, tmpdir } = require("node:os");
 const { join } = require("node:path");
@@ -9,10 +10,19 @@ const { pathToFileURL } = require("node:url");
 
 let directory;
 let binary;
+const engineDirectory = join(__dirname, "../../engine");
+const goAvailable = spawnSync("go", ["version"], { encoding: "utf8" }).status === 0;
+const engineSourceAvailable = existsSync(join(engineDirectory, "cmd", "rizzbase", "main.go"));
+const engineSkip = !goAvailable
+  ? "Go toolchain not available to build the engine fixture"
+  : !engineSourceAvailable
+    ? "engine source not available beside the Node SDK"
+    : false;
 before(async () => {
   directory = await mkdtemp(join(tmpdir(), "rizzbase-sdk-"));
-  binary = join(directory, "rizzbase");
-  execFileSync("go", ["build", "-ldflags=-X main.version=1.1.0", "-o", binary, "./cmd/rizzbase"], { cwd: join(__dirname, "../../engine") });
+  if (engineSkip) return;
+  binary = join(directory, process.platform === "win32" ? "rizzbase.exe" : "rizzbase");
+  execFileSync("go", ["build", "-ldflags=-X main.version=1.1.0", "-o", binary, "./cmd/rizzbase"], { cwd: engineDirectory });
 });
 after(async () => rm(directory, { recursive: true, force: true }));
 
@@ -72,7 +82,7 @@ test("SDK retries a timed-out read but never replays a timed-out write", { skip:
   assert.equal(Number(await readFile(authCount, "utf8")), 1);
 });
 
-test("SDK covers project, Lobby, Yap and query operations", async () => {
+test("SDK covers project, Lobby, Yap and query operations", { skip: engineSkip }, async () => {
   const path = join(directory, "demo.rizz");
   const db = new Rizzbase(path, "SDK test passphrase", { binaryPath: binary });
   assert.equal((await db.create("SDK test")).name, "SDK test");
@@ -168,7 +178,7 @@ test("SDK covers project, Lobby, Yap and query operations", async () => {
   assert.deepEqual(await db.listLobbies(), []);
 });
 
-test("SDK creates and migrates paged projects", async () => {
+test("SDK creates and migrates paged projects", { skip: engineSkip }, async () => {
   const sourcePath = join(directory, "paged-source.rizz");
   const source = new Rizzbase(sourcePath, "paged SDK passphrase", { binaryPath: binary });
   await source.create("paged migration");
@@ -190,7 +200,7 @@ test("SDK creates and migrates paged projects", async () => {
   assert.equal((await created.doctor()).paged, true);
 });
 
-test("SDK applies ordered batches atomically", async () => {
+test("SDK applies ordered batches atomically", { skip: engineSkip }, async () => {
   const db = new Rizzbase(join(directory, "batch.rizz"), "batch passphrase", { binaryPath: binary });
   await db.create("Batch");
   await db.applyBatch([
@@ -224,7 +234,7 @@ test("SDK applies ordered batches atomically", async () => {
   assert.equal(await paged.getYap("paged-lobby", "entry"), "value");
 });
 
-test("SDK reports typed engine and input errors without exposing passphrase", async () => {
+test("SDK reports typed engine and input errors without exposing passphrase", { skip: engineSkip }, async () => {
   const path = join(directory, "errors.rizz");
   const db = new Rizzbase(path, "never-echo-this", { binaryPath: binary });
   await db.create("Errors");
@@ -243,7 +253,7 @@ test("SDK reports typed engine and input errors without exposing passphrase", as
   assert.equal((await (await import("node:fs/promises")).readFile(path, "utf8")).includes("never-echo-this"), false);
 });
 
-test("PROJECT_BUSY includes structured owner context and preserves the lock", async () => {
+test("PROJECT_BUSY includes structured owner context and preserves the lock", { skip: engineSkip }, async () => {
   const path = join(directory, "busy.rizz");
   const db = new Rizzbase(path, "passphrase", { binaryPath: binary, retry: { lockWaitMs: 0 } });
   await db.create("Busy");
@@ -263,7 +273,7 @@ test("PROJECT_BUSY includes structured owner context and preserves the lock", as
   assert.equal((await readFile(join(`${path}.lock`, "lock.json"), "utf8")).includes("0123456789abcdef0123456789abcdef"), true);
 });
 
-test("SDK lists no lobbies before the project is created", async () => {
+test("SDK lists no lobbies before the project is created", { skip: engineSkip }, async () => {
   const db = new Rizzbase(join(directory, "uncreated.rizz"), "passphrase", { binaryPath: binary });
   assert.deepEqual(await db.listLobbies(), []);
 });
@@ -274,7 +284,7 @@ test("package supports named ES module imports", async () => {
   assert.equal(typeof imported.RizzbaseError, "function");
 });
 
-test("failed operations do not poison the instance queue", async () => {
+test("failed operations do not poison the instance queue", { skip: engineSkip }, async () => {
   const db = new Rizzbase(join(directory, "queue.rizz"), "passphrase", { binaryPath: binary });
   await db.create("Queue");
   await assert.rejects(db.deleteLobby("does-not-exist"), e => e.code === "LOBBY_NOT_FOUND");

@@ -61,11 +61,14 @@ test("resolves the executable from PATH without making network requests", async 
 
 test("missing binaries report searched paths and installation guidance", async () => {
   delete process.env.RIZZBASE_BINARY;
-  process.env.PATH = "/definitely/missing/rizzbase-path";
+  const missingPath = process.platform === "win32"
+    ? "C:\\definitely\\missing\\rizzbase-path"
+    : "/definitely/missing/rizzbase-path";
+  process.env.PATH = missingPath;
   await assert.rejects(
     resolveBinary({}),
     error => error.code === "BINARY_UNAVAILABLE"
-      && error.message.includes("/definitely/missing/rizzbase-path")
+      && error.message.includes(missingPath)
       && error.message.includes("RIZZBASE_BINARY"),
   );
 });
