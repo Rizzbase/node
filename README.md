@@ -1,6 +1,12 @@
-# Rizzbase SDK
+# Rizzbase for Node
 
-Node SDK for Rizzbase, the local encrypted document database. The database that never phones home.
+**Build without limits. Own what you build.**
+
+The database that never phones home.
+
+Your database. Your device. Your keys.
+
+Node SDK for Rizzbase, the local encrypted document database.
 
 Local encrypted Projects, Collections and Documents for Node.js 20+.
 Lobby and Yap remain supported aliases.
