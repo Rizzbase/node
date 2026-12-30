@@ -13,10 +13,9 @@
  *   npm run build
  *   RIZZBASE_BINARY=/path/to/rizzbase node examples/pharmacy-pos.cjs
  *
- * The relational and time series methods need an engine built from
- * current Rizzbase main source, or a newer engine release than the
- * published v1.3.0 release, which predates those features. Point
- * RIZZBASE_BINARY at that engine, or put it on PATH as `rizzbase`.
+ * The relational and time series methods require engine v1.4.0 or
+ * newer. Point RIZZBASE_BINARY at that engine, or put it on PATH as
+ * `rizzbase`. A pinned v1.3.0 engine cannot serve these methods.
  *
  * Optional environment:
  *   RIZZBASE_EXAMPLE_PATH        where to create the .rizz file
