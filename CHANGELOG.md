@@ -32,10 +32,9 @@ One File Business Engine release.
 
 ### Honest limits
 
-- The relational and time series methods need an engine built from
-  current Rizzbase main source, or a newer engine release than the
-  published v1.3.0 release, which predates those features. A normal
-  v1.3.0 engine install cannot serve these methods yet.
+- Relational and time series methods require engine v1.4.0 or newer.
+  Calling `installEngine()` with no version resolves the latest stable
+  release. A pinned v1.3.0 engine cannot serve these methods.
 - Constraint checks, joins, aggregates and time series queries
   decrypt and scan in memory. Writes rewrite the project file.
 - The V1 file limit of 64 MiB still applies.
