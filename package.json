@@ -1,6 +1,6 @@
 {
   "name": "rizzbase",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Node SDK for Rizzbase, the local encrypted document database. The database that never phones home.",
   "type": "commonjs",
   "main": "./dist/index.js",
@@ -15,7 +15,9 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "CHANGELOG.md",
+    "LICENSE",
+    "examples"
   ],
   "engines": {
     "node": ">=20"
