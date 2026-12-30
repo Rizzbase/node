@@ -7,11 +7,10 @@ const { after, before, test } = require("node:test");
 const assert = require("node:assert/strict");
 const { Rizzbase } = require("../dist/index.js");
 
-// Relational and time series methods need an engine built from current
-// Rizzbase main source, or a newer engine release than the published
-// v1.3.0 release, which predates those features. Point RIZZBASE_BINARY
-// at such an engine to run these tests against it. Without one, and
-// without engine source beside the SDK, the tests skip plainly.
+// Relational and time series methods require engine v1.4.0 or newer.
+// Point RIZZBASE_BINARY at such an engine to run these tests against it.
+// Without one, and without engine source beside the SDK, the tests skip
+// plainly.
 let directory;
 let binary;
 const configuredBinary = process.env.RIZZBASE_BINARY;
