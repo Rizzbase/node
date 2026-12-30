@@ -3,13 +3,14 @@ import { dirname, join, resolve } from "node:path";
 import { ensureCompatibleEngine, resolveBinary } from "./binary.js";
 import { RizzbaseError } from "./errors.js";
 import { callEngine } from "./transport.js";
+import { EngineSession } from "./session.js";
 import type { AggregateOptions, AggregateResult, BatchMutation, Collection, CreateTimeSeriesOptions, DoctorReport, Document, DocumentInput, DocumentQueryPage, Event, EventPage, EventQueryOptions, Filter, IndexDefinition, JoinOptions, JoinRow, JsonValue, Lobby, Operator, OrderDirection, Project, QueryOptions, QueryPage, RelationalSchema, RetryOptions, RizzbaseOptions, SyncIdentityInfo, TimeSeriesAggregate, TimeSeriesAggregateOptions, TimeSeriesBucket, TimeSeriesCollection, TimeSeriesDownsampleOptions, TimeSeriesPoint, TimeSeriesPointInput, TimeSeriesQueryOptions, TimeSeriesTimestamp, Yap, YapInput } from "./types.js";
 export { RizzbaseCloud } from "./cloud.js";
 export { RizzbaseError } from "./errors.js";
 export { installEngine } from "./install.js";
 export type { ErrorCode } from "./errors.js";
 export type { InstallEngineOptions } from "./install.js";
-export type { AggregateKind, AggregateOptions, AggregateResult, BatchMutation, CloudKey, CloudPack, CloudProject, CloudSyncResult, CloudSyncWork, CloudUsage, Collection, CreateTimeSeriesOptions, DoctorReport, Document, DocumentInput, DocumentQueryPage, Event, EventPage, EventQueryOptions, Filter, ForeignKey, IndexDefinition, JoinOptions, JoinRow, JsonValue, JsonPrimitive, LockDiagnostics, LockMetadata, Lobby, Operator, OrderBy, OrderDirection, Project, ProjectSync, QueryOptions, QueryPage, Relation, RelationalSchema, RetryOptions, RizzbaseCloudOptions, RizzbaseOptions, SyncConflict, SyncIdentityInfo, SyncOperation, TimeSeriesAggregate, TimeSeriesAggregateKind, TimeSeriesAggregateOptions, TimeSeriesBucket, TimeSeriesCollection, TimeSeriesDownsampleOptions, TimeSeriesPoint, TimeSeriesPointInput, TimeSeriesQueryOptions, TimeSeriesTimestamp, Yap, YapInput } from "./types.js";
+export type { AggregateKind, AggregateOptions, AggregateResult, BatchMutation, CloudKey, CloudPack, CloudProject, CloudSyncResult, CloudSyncWork, CloudUsage, Collection, CreateTimeSeriesOptions, DoctorReport, Document, DocumentInput, DocumentQueryPage, Event, EventPage, EventQueryOptions, Filter, ForeignKey, IndexDefinition, JoinOptions, JoinRow, JsonValue, JsonPrimitive, LockDiagnostics, LockMetadata, Lobby, Operator, OrderBy, OrderDirection, Project, ProjectSync, QueryOptions, QueryPage, Relation, RelationalSchema, RetryOptions, RizzbaseCloudOptions, RizzbaseOptions, SessionOptions, SyncConflict, SyncIdentityInfo, SyncOperation, TimeSeriesAggregate, TimeSeriesAggregateKind, TimeSeriesAggregateOptions, TimeSeriesBucket, TimeSeriesCollection, TimeSeriesDownsampleOptions, TimeSeriesPoint, TimeSeriesPointInput, TimeSeriesQueryOptions, TimeSeriesTimestamp, Yap, YapInput } from "./types.js";
 
 const MAX_BACKUP_SIZE = 64 << 20;
 const READ_OPERATIONS = new Set(["open", "lobby.list", "yap.get", "yap.list", "yap.query", "event.list", "event.query", "index.list", "relation.schema.get", "relation.schema.list", "yap.aggregate", "yap.join", "timeseries.list", "timeseries.query", "timeseries.latest", "timeseries.aggregate", "timeseries.downsample"]);
@@ -305,11 +306,16 @@ export class Rizzbase {
   #retry: ReturnType<typeof normalizeRetryOptions>;
   // Serialize this instance's operations. A failed write doesn't poison the queue.
   #queue: Promise<unknown> = Promise.resolve();
+  #session: EngineSession | undefined;
 
   constructor(path: string, passphrase: string, options: RizzbaseOptions = {}) {
     if (typeof path !== "string" || !path.endsWith(".rizz")) invalid("Invalid project path: expected a .rizz file.");
     if (typeof passphrase !== "string" || !passphrase.length) invalid("Passphrase must not be empty.");
     if (options.timeoutMs !== undefined && (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs <= 0 || options.timeoutMs > 2_147_483_647)) invalid("timeoutMs must be a positive 32-bit integer.");
+    if (options.transport !== undefined && options.transport !== "legacy" && options.transport !== "session") invalid("transport must be legacy or session.");
+    if (options.session !== undefined && typeof options.session !== "boolean" && (typeof options.session !== "object" || options.session === null || Array.isArray(options.session))) invalid("session must be true or an options object.");
+    if (typeof options.session === "object" && options.session.idleTimeoutMs !== undefined
+      && (!Number.isSafeInteger(options.session.idleTimeoutMs) || options.session.idleTimeoutMs <= 0 || options.session.idleTimeoutMs > 86_400_000)) invalid("session.idleTimeoutMs must be a positive integer up to one day.");
     const timeoutMs = options.timeoutMs ?? 30_000;
     this.#retry = normalizeRetryOptions(options.retry, timeoutMs);
     this.path = resolve(path);
@@ -317,10 +323,34 @@ export class Rizzbase {
     this.#options = { ...options };
   }
 
+  private get sessionEnabled(): boolean {
+    return this.#options.transport === "session"
+      || (this.#options.transport !== "legacy" && Boolean(this.#options.session));
+  }
+
+  /** Close the resident engine session, if any. Safe to call repeatedly. */
+  async close(): Promise<void> {
+    const session = this.#session;
+    this.#session = undefined;
+    if (session) await session.close();
+  }
+
   private request(operation: string, fields: object = {}): Promise<Record<string, unknown>> {
     const job = this.#queue.then(async () => {
       const binary = await resolveBinary(this.#options);
       await ensureCompatibleEngine(binary);
+      if (this.sessionEnabled) {
+        this.#session ??= new EngineSession(
+          binary, this.path, this.#passphrase,
+          typeof this.#options.session === "object" ? this.#options.session.idleTimeoutMs ?? 300_000 : 300_000,
+          this.#options.timeoutMs ?? 30_000,
+        );
+        const sessionFields = {
+          ...fields,
+          ...(WRITE_OPERATIONS.has(operation) ? { lockWaitMs: this.#retry.lockWaitMs } : {}),
+        };
+        return this.#session.call(operation, sessionFields, WRITE_OPERATIONS.has(operation) || operation === "create");
+      }
       const payload = {
         operation,
         path: this.path,

@@ -244,6 +244,10 @@ export interface RizzbaseCloudOptions {
   /** Per-request timeout in milliseconds. Default: 60000. */
   timeoutMs?: number;
 }
+export interface SessionOptions {
+  /** Idle time before the engine clears key material and exits. Default: 5 minutes. */
+  idleTimeoutMs?: number;
+}
 export interface RizzbaseOptions {
   /** Explicit trusted executable; takes precedence over RIZZBASE_BINARY and PATH. */
   binaryPath?: string;
@@ -251,6 +255,16 @@ export interface RizzbaseOptions {
   timeoutMs?: number;
   /** Safe retry and lock-wait policy. Writes are never replayed after timeout. */
   retry?: RetryOptions;
+  /**
+   * Explicit opt in resident engine session. Unlock once, then many
+   * operations through one engine child process. Requires an engine
+   * with session support; there is no silent fallback. Close the
+   * instance with close() when work ends. A resident unlocked session
+   * raises the value of a compromised application process.
+   */
+  session?: boolean | SessionOptions;
+  /** Force the spawn per operation transport even if session is set. */
+  transport?: "legacy" | "session";
 }
 export interface ForeignKey { field: string; referencedLobbyId: string; referencedField?: string; onDelete?: "restrict" }
 export interface Relation { name: string; fromLobbyId: string; fromField: string; toLobbyId: string; toField?: string }
