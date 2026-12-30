@@ -41,6 +41,95 @@ using the `binaryPath` option, `RIZZBASE_BINARY`, or `PATH` (in that order).
 The SDK never downloads an engine automatically. It checks the engine version and project format before use. A new Project is created with
 `await db.create("Project name")`; `open()` opens an existing Project.
 
+## Business engine: schemas, joins, aggregates, time series
+
+Version 1.4 adds relational discipline and encrypted time series inside the
+same one encrypted file. A schema can declare required fields, unique
+fields, foreign keys with restrict delete, and named relations. Violations
+are refused with `RizzbaseError` code `CONSTRAINT_VIOLATION` and nothing is
+written.
+
+```js
+const products = await db.createCollection("products");
+const customers = await db.createCollection("customers");
+const sales = await db.createCollection("sales");
+
+await db.setRelationalSchema({
+  lobbyId: products.id,
+  required: ["sku", "name", "price", "stock"],
+  unique: ["sku"],
+});
+await db.setRelationalSchema({
+  lobbyId: sales.id,
+  required: ["customerId", "productId", "total", "day"],
+  foreignKeys: [
+    { field: "customerId", referencedLobbyId: customers.id, onDelete: "restrict" },
+    { field: "productId", referencedLobbyId: products.id, onDelete: "restrict" },
+  ],
+  relations: [
+    { name: "saleCustomer", fromLobbyId: sales.id, fromField: "customerId", toLobbyId: customers.id },
+  ],
+});
+
+// Every receipt with its customer, in one call. Use type "left" to keep
+// rows whose relation is missing.
+const receipts = await db.joinYaps({ relation: "saleCustomer", type: "inner" });
+
+// Daily revenue, grouped inside the encrypted file.
+const dailyRevenue = await db.aggregateYaps(sales.id, {
+  aggregate: "sum",
+  field: "total",
+  groupBy: "day",
+});
+
+// Stock movement as an encrypted time series in the same file.
+const stock = await db.createTimeSeries("stock movements");
+await db.appendTimeSeriesPoints(stock.id, [
+  { series: "PARA-500", metric: "stock", timestamp: new Date(), value: 37 },
+]);
+const history = await db.queryTimeSeries(stock.id, {
+  series: "PARA-500",
+  from: "2026-12-30T00:00:00Z",
+  to: "2026-12-31T23:59:59Z",
+  order: "asc",
+});
+```
+
+The full method set is `setRelationalSchema`, `getRelationalSchema`,
+`listRelationalSchemas`, `deleteRelationalSchema`, `aggregateYaps`,
+`joinYaps`, `createTimeSeries`, `listTimeSeries`, `deleteTimeSeries`,
+`appendTimeSeriesPoints`, `queryTimeSeries`, `latestTimeSeries`,
+`aggregateTimeSeries`, `downsampleTimeSeries` and `pruneTimeSeries`.
+
+A runnable pharmacy point of sale proof with fake records lives in
+`examples/pharmacy-pos.cjs`. It builds products, customers and receipts in
+one encrypted file, joins receipts to customers, groups daily revenue,
+tracks stock as a time series, reopens the file, refuses a wrong
+passphrase, and checks that raw file bytes expose no record text:
+
+```sh
+npm install
+npm run build
+RIZZBASE_BINARY=/path/to/rizzbase node examples/pharmacy-pos.cjs
+```
+
+### Honest limits
+
+- The relational and time series methods need an engine built from current
+  Rizzbase main source, or a newer engine release than the published
+  v1.3.0 release. That release predates relational and time series
+  support, so a normal engine install of v1.3.0 cannot serve these
+  methods yet. Point `RIZZBASE_BINARY` or `binaryPath` at a current
+  engine build until the next engine release ships.
+- Constraint checks, joins and aggregates decrypt and scan collections in
+  memory. There is no SQL parser, server query planner, cascade delete or
+  composite unique key.
+- Time series queries decrypt and scan the collection, and time series
+  writes rewrite the project file like every Rizzbase mutation.
+- The V1 file limit of 64 MiB still applies.
+- Node still spawns the engine process for each operation. There is no
+  session mode in this release.
+
 ## Mini Cloud
 
 Cloud mode moves the encrypted Project file between this machine and the

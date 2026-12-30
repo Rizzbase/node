@@ -8,7 +8,7 @@ import type { CloudKey, CloudPack, CloudProject, CloudSyncResult, CloudSyncWork,
 const DEFAULT_CLOUD_URL = "https://api.rizzbase.tech";
 // Cloudflare refuses unsigned script signatures at the edge, so the SDK
 // always introduces itself properly.
-const USER_AGENT = "rizzbase-node/1.3.0";
+const USER_AGENT = "rizzbase-node/1.4.0";
 const SERVER_CODES = new Set<string>([
   "MISSING_API_KEY",
   "INVALID_API_KEY",
