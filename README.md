@@ -6,9 +6,9 @@ The database that never phones home.
 
 Your database. Your device. Your keys.
 
-Node SDK for Rizzbase, the local encrypted document database.
+Offline business apps die from backend rent and bad network before revenue. Rizzbase for Node gives pharmacy, point of sale, clinic, school and field applications one encrypted local file that keeps working when network fails.
 
-Local encrypted Projects, Collections and Documents for Node.js 20+.
+Local encrypted Projects, Collections and Documents for Node.js 20 or newer.
 Lobby and Yap remain supported aliases.
 
 ```sh
@@ -34,10 +34,13 @@ const restored = new Rizzbase("./restored.rizz", getPassphrasePrivately());
 await restored.importBackup("./backup.json");
 ```
 
-Install the Go engine separately, or explicitly call `installEngine()` which
-downloads only on that call, verifies the exact release checksum, installs
-atomically, and returns the path without executing it. Then provide the engine
-using the `binaryPath` option, `RIZZBASE_BINARY`, or `PATH` (in that order).
+Install the Go engine separately, or explicitly call `installEngine()` with no
+version to resolve the latest stable engine release. The helper downloads only
+on that call, verifies the exact release checksum, installs atomically, and
+returns the path without executing it. Relational and time series methods
+require engine v1.4.0 or newer. Applications that pinned engine v1.3.0 must
+upgrade the pin. Then provide the engine using
+the `binaryPath` option, `RIZZBASE_BINARY`, or `PATH` (in that order).
 The SDK never downloads an engine automatically. It checks the engine version and project format before use. A new Project is created with
 `await db.create("Project name")`; `open()` opens an existing Project.
 
@@ -115,12 +118,9 @@ RIZZBASE_BINARY=/path/to/rizzbase node examples/pharmacy-pos.cjs
 
 ### Honest limits
 
-- The relational and time series methods need an engine built from current
-  Rizzbase main source, or a newer engine release than the published
-  v1.3.0 release. That release predates relational and time series
-  support, so a normal engine install of v1.3.0 cannot serve these
-  methods yet. Point `RIZZBASE_BINARY` or `binaryPath` at a current
-  engine build until the next engine release ships.
+- Relational and time series methods require engine v1.4.0 or newer.
+  Calling `installEngine()` with no version resolves the latest stable
+  release. A pinned v1.3.0 engine cannot serve these methods.
 - Constraint checks, joins and aggregates decrypt and scan collections in
   memory. There is no SQL parser, server query planner, cascade delete or
   composite unique key.
@@ -129,6 +129,12 @@ RIZZBASE_BINARY=/path/to/rizzbase node examples/pharmacy-pos.cjs
 - The V1 file limit of 64 MiB still applies.
 - Node still spawns the engine process for each operation. There is no
   session mode in this release.
+
+Choose Rizzbase for Node when one device must keep selling, treating,
+teaching or recording through bad network, records must stay private and
+backend rent would arrive before revenue. Choose SQLite for mature SQL.
+Choose Firebase or Supabase for hosted realtime collaboration. Rizzbase
+wins the offline custody wedge, not every database job.
 
 ## Mini Cloud
 
