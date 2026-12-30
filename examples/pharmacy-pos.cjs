@@ -21,6 +21,7 @@
  * Optional environment:
  *   RIZZBASE_EXAMPLE_PATH        where to create the .rizz file
  *   RIZZBASE_EXAMPLE_PASSPHRASE  passphrase for the demo file
+ *   RIZZBASE_SESSION=1           resident engine session, unlock once
  */
 
 const assert = require("node:assert/strict");
@@ -41,9 +42,10 @@ async function main() {
     : await mkdtemp(join(tmpdir(), "rizzbase-pharmacy-"));
   const path = process.env.RIZZBASE_EXAMPLE_PATH || join(directory, "pharmacy.rizz");
   const passphrase = process.env.RIZZBASE_EXAMPLE_PASSPHRASE || "fake pharmacy demo passphrase";
-  const options = process.env.RIZZBASE_BINARY
-    ? { binaryPath: process.env.RIZZBASE_BINARY }
-    : {};
+  const options = {
+    ...(process.env.RIZZBASE_BINARY ? { binaryPath: process.env.RIZZBASE_BINARY } : {}),
+    ...(process.env.RIZZBASE_SESSION === "1" ? { session: true } : {}),
+  };
 
   const db = new Rizzbase(path, passphrase, options);
   await db.create("Fake Pharmacy Point of Sale");
@@ -251,6 +253,9 @@ async function main() {
   console.log("Reopen with same passphrase: ok");
   console.log("Wrong passphrase refused: ok");
   console.log("Raw bytes expose no product, customer or receipt text: ok");
+  await db.close();
+  await reopened.close();
+  await intruder.close();
 }
 
 main().catch(error => {
