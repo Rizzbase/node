@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Explicit opt in session mode: `new Rizzbase(path, passphrase, { session: true })`
+  keeps one resident engine process, unlocks once, and serves reads,
+  queries, joins, aggregates, time series and durable writes without
+  repeated process startup, passphrase derivation or project decode.
+  Idle expiry, clean close, uncertain write errors and forced legacy
+  transport included. Requires an engine with the session command; no
+  silent fallback for older engines.
+
 ## 1.4.0
 
 One File Business Engine release.

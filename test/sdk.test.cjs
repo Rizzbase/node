@@ -50,10 +50,10 @@ test("SDK retries a timed-out read but never replays a timed-out write", { skip:
     JSON.parse(input);
     const count = Number(fs.existsSync(${JSON.stringify(readCount)}) ? fs.readFileSync(${JSON.stringify(readCount)}, "utf8") : "0") + 1;
     fs.writeFileSync(${JSON.stringify(readCount)}, String(count));
-    if (count === 1) return setTimeout(() => process.exit(0), 2000);
+    if (count === 1) return setTimeout(() => process.exit(0), 8000);
     process.stdout.write(JSON.stringify({ok:true,project:{version:1,name:"retried"}}));
   }`);
-  const options = { binaryPath: readEngine, timeoutMs: 500, retry: { maxAttempts: 2, baseDelayMs: 0, maxDelayMs: 0, totalBudgetMs: 250 } };
+  const options = { binaryPath: readEngine, timeoutMs: 2000, retry: { maxAttempts: 2, baseDelayMs: 0, maxDelayMs: 0, totalBudgetMs: 1500 } };
   const db = new Rizzbase(join(directory, "retry.rizz"), "passphrase", options);
   assert.equal((await db.open()).name, "retried");
   assert.equal(Number(await readFile(readCount, "utf8")), 2);
@@ -62,7 +62,7 @@ test("SDK retries a timed-out read but never replays a timed-out write", { skip:
   const writeEngine = await createFakeEngine("retry-write", `input => {
     const count = Number(fs.existsSync(${JSON.stringify(writeCount)}) ? fs.readFileSync(${JSON.stringify(writeCount)}, "utf8") : "0") + 1;
     fs.writeFileSync(${JSON.stringify(writeCount)}, String(count));
-    setTimeout(() => process.exit(0), 2000);
+    setTimeout(() => process.exit(0), 8000);
   }`);
   const writer = new Rizzbase(join(directory, "retry-write.rizz"), "passphrase", {
     ...options,

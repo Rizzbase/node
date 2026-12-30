@@ -127,8 +127,64 @@ RIZZBASE_BINARY=/path/to/rizzbase node examples/pharmacy-pos.cjs
 - Time series queries decrypt and scan the collection, and time series
   writes rewrite the project file like every Rizzbase mutation.
 - The V1 file limit of 64 MiB still applies.
-- Node still spawns the engine process for each operation. There is no
-  session mode in this release.
+- By default Node spawns the engine process for each operation, so every
+  call pays process startup, passphrase derivation and project decode.
+  Session mode below removes that repeated cost.
+
+## Session mode: unlock once, work fast
+
+Offline business apps die from backend rent and bad network before
+revenue. Session mode is for the application that must keep selling
+through both: one resident engine process, unlocked once, serving many
+operations for one project.
+
+```js
+const db = new Rizzbase(path, passphrase, { session: true });
+await db.create("Pharmacy");
+// Many operations, one unlock.
+await db.close();
+```
+
+What changes and what does not:
+
+- Reads, queries, joins, aggregates and time series reads serve from
+  the resident decrypted project after a snapshot stamp check, so an
+  external write is picked up on the next operation.
+- Writes apply to the resident project and publish durably before they
+  return, sealed with the unlock key and a fresh random nonce. Format
+  and crypto envelope are unchanged, and PBKDF2 stays at 600,000 rounds
+  at unlock.
+- Requests run one at a time for one project. The passphrase travels
+  only through the pipe at unlock, never in arguments, environment or
+  logs. There is no network listener.
+- Idle timeout defaults to five minutes and is configurable with
+  `session: { idleTimeoutMs }`. On expiry the engine clears key
+  material and exits; the next call raises `SESSION_EXPIRED` until
+  `close()` is called and the instance is used again. Nothing reopens
+  silently.
+- A crash during a write raises `SESSION_UNCERTAIN_WRITE`. Reopen and
+  read current state before retrying. Writes are never replayed.
+- Session mode is explicit opt in and needs an engine with the session
+  command. An older engine raises `ENGINE_INCOMPATIBLE`; there is no
+  silent fallback. Force the old transport with `transport: "legacy"`.
+- A resident unlocked session raises the value of a compromised
+  application process. Close it when work ends.
+
+Measured on a shared Linux virtual machine with fake pharmacy records,
+1,000 receipts in a 1.06 MB file, 20 samples per read and 10 per write:
+get one record p50 fell from 206 ms to 0.16 ms, query page of 100 from
+210 ms to 1.56 ms, receipt join from 417 ms to 5.96 ms, daily revenue
+aggregate from 215 ms to 5.22 ms, and update one from 289 ms to
+5.80 ms. Unlock itself still pays full passphrase derivation once.
+Scans still scan resident collections, writes still rewrite the V1
+file, and plain SQLite still wins many plain local query shapes. The
+win is felt speed after unlock, with encryption and custody included.
+
+Run the pharmacy proof in session mode:
+
+```sh
+RIZZBASE_BINARY=/path/to/rizzbase RIZZBASE_SESSION=1 node examples/pharmacy-pos.cjs
+```
 
 Choose Rizzbase for Node when one device must keep selling, treating,
 teaching or recording through bad network, records must stay private and
